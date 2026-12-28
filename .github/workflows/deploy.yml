@@ -58,11 +58,13 @@ jobs:
           mkdir -p "$HOME/.m2"
 
           docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
             -v "$GITHUB_WORKSPACE:/workspace" \
-            -v "$HOME/.m2:/root/.m2" \
+            -v "$HOME/.m2:/m2" \
             -w /workspace \
             maven:3.9-eclipse-temurin-21 \
-            mvn -B -ntp dependency:resolve
+            mvn -B -ntp -Dmaven.repo.local=/m2 dependency:resolve
      
       # Scan all supported dependency manifests in the repository
       - name: Scan Application Dependencies
@@ -212,11 +214,13 @@ jobs:
           set -euo pipefail
 
           docker run --rm \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
             -v "$GITHUB_WORKSPACE:/workspace" \
-            -v "$HOME/.m2:/root/.m2" \
+            -v "$HOME/.m2:/m2" \
             -w /workspace \
             maven:3.9-eclipse-temurin-21 \
-            mvn -B -ntp clean package -DskipTests
+            mvn -B -ntp -Dmaven.repo.local=/m2 clean package -DskipTests
       
       - name: Upload Artifact to S3
         shell: bash
@@ -236,3 +240,18 @@ jobs:
           aws s3 cp "$ARTIFACT_FILE" "$S3_PATH"
 
           echo "Artifact uploaded successfully!"
+
+      - name: Fix workspace file ownership
+        if: always()
+        shell: bash
+        run: |
+          set -euo pipefail
+
+          mkdir -p "$HOME/.cache/trivy" "$HOME/.m2"
+
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE:/workspace" \
+            -v "$HOME/.cache/trivy:/trivy-cache" \
+            -v "$HOME/.m2:/m2" \
+            alpine:3.20 \
+            chown -R "$(id -u):$(id -g)" /workspace /trivy-cache /m2
