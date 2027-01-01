@@ -64,6 +64,11 @@ COPY tessdata ./tessdata
 ENV SERVER_PORT=8081
 
 EXPOSE 8081
+RUN groupadd -r -g 1001 appuser \
+    && useradd -r -u 1001 -g appuser -s /usr/sbin/nologin appuser \
+    && chown -R appuser:appuser /app
+
+USER 1001:1001
 HEALTHCHECK --interval=30s --timeout=5s --start-period=90s --retries=3 \
   CMD curl -fsS http://127.0.0.1:8081/actuator/health || exit 1
 ENTRYPOINT ["java", "-jar", "app.jar"]
